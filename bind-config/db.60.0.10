@@ -1,0 +1,20 @@
+; Strefa odwrotna 60.0.10.in-addr.arpa (sieć 10.0.60.0/24)
+;
+; UWAGA: przy KAŻDEJ zmianie tego pliku należy zwiększyć numer seryjny (Serial)!
+$TTL 300
+@   IN  SOA ns1.gajda.lan. admin.gajda.lan. (
+            2026120501 ; Serial
+            3600       ; Refresh
+            600        ; Retry
+            604800     ; Expire
+            60 )       ; Negative Cache TTL
+;
+@                   IN  NS      ns1.gajda.lan.
+;
+; Ostatni oktet adresu IP -> nazwa hosta
+100	IN  PTR     jenkins.gajda.lan.
+101	IN  PTR     agent.gajda.lan.
+102	IN  PTR     test.gajda.lan.
+103	IN  PTR     prod.gajda.lan.
+104	IN  PTR     agh.gajda.lan.
+105	IN  PTR     gitlab.gajda.lan.

@@ -1,0 +1,11 @@
+// Strefa wewnętrzna firmy
+zone "gajda.lan" {
+    type primary;
+    file "/etc/bind/db.gajda.lan";
+};
+
+// Strefa odwrotna (rekordy PTR) dla sieci laboratoryjnej 10.0.60.0/24
+zone "60.0.10.in-addr.arpa" {
+    type primary;
+    file "/etc/bind/db.60.0.10";
+};

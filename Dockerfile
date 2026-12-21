@@ -13,3 +13,5 @@ COPY bind-config/ /etc/bind/
 EXPOSE 53/udp 53/tcp
 
 CMD ["named", "-f", "-g"]
+
+# CI/CD verification to re run jobs and create new tag

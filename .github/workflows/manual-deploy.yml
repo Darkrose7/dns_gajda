@@ -1,0 +1,103 @@
+name: DNS manual deployment
+run-name: Deploy ${{ inputs.tag }} -> ${{ inputs.target }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing immutable tag (b57-1a2b3c4)'
+        required: true
+        type: string
+      target:
+        description: Target environment
+        required: true
+        type: choice
+        options:
+          - Testowe
+          - Produkcyjne
+      test_run_id:
+        description: 'Successful TEST run ID (required for PROD)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    name: Verify image and TEST evidence
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      OBRAZ: ${{ vars.DOCKERHUB_USERNAME }}/dns_gajda
+      TAG: ${{ inputs.tag }}
+      TARGET: ${{ inputs.target }}
+      PROOF: ${{ inputs.test_run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate tag and existence
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^b[0-9]+-[0-9a-f]{7}$ ]] || {
+            echo "::error::Use a unique build tag, not latest or a release version"; exit 1;
+          }
+          docker manifest inspect "$OBRAZ:$TAG" > /dev/null
+          echo "Image exists: $OBRAZ:$TAG"
+      - name: Require successful TEST deployment for PROD
+        if: inputs.target == 'Produkcyjne'
+        run: |
+          set -euo pipefail
+          [[ "$PROOF" =~ ^[0-9]+$ ]] || {
+            echo "::error::Provide the ID of a successful TEST run"; exit 1;
+          }
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PROOF")
+          path=$(jq -r '.path' <<< "$run")
+          event=$(jq -r '.event' <<< "$run")
+          branch=$(jq -r '.head_branch' <<< "$run")
+          number=$(jq -r '.run_number' <<< "$run")
+          sha=$(jq -r '.head_sha' <<< "$run")
+          [[ "$branch" == main ]] || { echo "::error::Proof must be from main"; exit 1; }
+          if [[ "$path" == ".github/workflows/ci-cd.yml" && ( "$event" == push || "$event" == schedule ) ]]; then
+            [[ "$TAG" == "b$number-${sha:0:7}" ]] || {
+              echo "::error::Proof run built a different image"; exit 1;
+            }
+            job='Wdrożenie TEST'
+          elif [[ "$path" == ".github/workflows/manual-deploy.yml" && "$event" == workflow_dispatch ]]; then
+            [[ "$(jq -r '.display_title' <<< "$run")" == "Deploy $TAG -> Testowe" ]] || {
+              echo "::error::Proof run is not a TEST deployment of the selected image"; exit 1;
+            }
+            job='Wdrożenie ręczne'
+          else
+            echo "::error::Unrecognized TEST evidence"; exit 1
+          fi
+          jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PROOF/jobs?per_page=100" --jq '.jobs[] | [.name,.conclusion] | @tsv')
+          grep -Fxq "$job"$'\t'success <<< "$jobs" || {
+            echo "::error::No successful TEST job found in the proof run"; exit 1;
+          }
+          echo "Verified TEST run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$PROOF"
+
+  deploy:
+    name: Wdrożenie ręczne
+    needs: verify
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      (inputs.target == 'Testowe' || inputs.target == 'Produkcyjne')
+    runs-on:
+      - self-hosted
+      - linux
+      - ${{ inputs.target == 'Testowe' && 'test_gajda' || 'prod_gajda' }}
+    environment: ${{ inputs.target }}
+    concurrency:
+      group: dns-gajda-${{ inputs.target == 'Testowe' && 'testowe' || 'produkcyjne' }}
+      cancel-in-progress: false
+    env:
+      OBRAZ: ${{ vars.DOCKERHUB_USERNAME }}/dns_gajda
+      TAG: ${{ inputs.tag }}
+      DNS_IP: ${{ vars.DNS_IP }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy existing image and verify
+        run: bash .github/workflows/scripts/deploy.sh

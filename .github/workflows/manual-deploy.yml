@@ -14,7 +14,7 @@ on:
         type: choice
         options:
           - Testowe
-          - Produkcyjne
+          - Produkcja
       test_run_id:
         description: 'Successful TEST run ID (required for PROD)'
         required: false
@@ -45,7 +45,7 @@ jobs:
           docker manifest inspect "$OBRAZ:$TAG" > /dev/null
           echo "Image exists: $OBRAZ:$TAG"
       - name: Require successful TEST deployment for PROD
-        if: inputs.target == 'Produkcyjne'
+        if: inputs.target == 'Produkcja'
         run: |
           set -euo pipefail
           [[ "$PROOF" =~ ^[0-9]+$ ]] || {
@@ -82,14 +82,14 @@ jobs:
     needs: verify
     if: >-
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      (inputs.target == 'Testowe' || inputs.target == 'Produkcyjne')
+      (inputs.target == 'Testowe' || inputs.target == 'Produkcja')
     runs-on:
       - self-hosted
       - linux
       - ${{ inputs.target == 'Testowe' && 'test_gajda' || 'prod_gajda' }}
     environment: ${{ inputs.target }}
     concurrency:
-      group: dns-gajda-${{ inputs.target == 'Testowe' && 'testowe' || 'produkcyjne' }}
+      group: dns-gajda-${{ inputs.target == 'Testowe' && 'testowe' || 'produkcja' }}
       cancel-in-progress: false
     env:
       OBRAZ: ${{ vars.DOCKERHUB_USERNAME }}/dns_gajda

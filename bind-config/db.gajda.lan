@@ -9,7 +9,7 @@
 ; który przechowuje odpowiedzi w swojej pamięci podręcznej.
 $TTL 300
 @   IN  SOA ns1.gajda.lan. admin.gajda.lan. (
-            2026122201 ; Serial
+            2026122401 ; Serial
             3600       ; Refresh
             600        ; Retry
             604800     ; Expire

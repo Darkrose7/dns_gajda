@@ -32,4 +32,5 @@ gitlab      IN  A       10.0.60.105
 www         IN  A       10.0.60.103
 www-test    IN  A       10.0.60.102
 
-nowy        IN  A	10.0.60.100 AAAAAAAAAAAAAAAAAAaaaaaaaaaaaaaaaa
+nowy        IN  A	10.0.60.100
+
